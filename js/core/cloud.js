@@ -84,7 +84,7 @@
         chip.innerHTML = '<span>☁</span><span>云仙籍：' + escapeText(me.nickname || me.username) + synced + '</span>';
         chip.title = '云存档已开启，进度自动同步到你的 Badge 账号。点击退出登录。';
       } else {
-        chip.innerHTML = '<span>☁</span><span>未登录 · 点击通过 Badge 认证</span>';
+        chip.innerHTML = '<span>☁</span><span>未登录 · 点击接入云檐通行证</span>';
         chip.title = '登录后历练进度自动云端保存，换设备不丢档。';
       }
     }

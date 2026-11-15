@@ -6863,3 +6863,84 @@ body {
   border-color: rgba(251, 191, 36, 0.62);
   box-shadow: 0 18px 36px rgba(0, 0, 0, 0.58), 0 0 24px rgba(245, 158, 11, 0.15), inset 0 1px 0 rgba(253, 230, 138, 0.26);
 }
+
+/* Classical Ink-Blur & Seal Stroke Polish (Restrained) */
+@keyframes xiyouPortalReveal {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes xiyouSealDraw {
+  from { stroke-dashoffset: 88; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes xiyouCtaSheen {
+  0% { transform: translateX(-140%) skewX(-20deg); }
+  34%, 100% { transform: translateX(260%) skewX(-20deg); }
+}
+
+@keyframes xiyouCardRise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+#xiyou-landing-portal:not(.is-hidden) .xiyou-portal-main {
+  animation: xiyouPortalReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#xiyou-landing-portal .xiyou-seal-svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
+#xiyou-landing-portal .xiyou-seal-ring {
+  animation: xiyouSealDraw 1.1s ease-out both;
+}
+
+#xiyou-landing-portal .xiyou-cta-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+#xiyou-landing-portal .xiyou-cta-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 44%;
+  background: linear-gradient(90deg, transparent, rgba(255, 248, 220, 0.34), transparent);
+  animation: xiyouCtaSheen 4.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+#xiyou-landing-portal .xiyou-feature-card {
+  animation: xiyouCardRise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#xiyou-landing-portal .xiyou-feature-card:nth-child(1) { animation-delay: 0.04s; }
+#xiyou-landing-portal .xiyou-feature-card:nth-child(2) { animation-delay: 0.09s; }
+#xiyou-landing-portal .xiyou-feature-card:nth-child(3) { animation-delay: 0.14s; }
+#xiyou-landing-portal .xiyou-feature-card:nth-child(4) { animation-delay: 0.19s; }
+
+.modal-window {
+  animation: xiyouPortalReveal 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #xiyou-landing-portal:not(.is-hidden) .xiyou-portal-main,
+  #xiyou-landing-portal .xiyou-seal-ring,
+  #xiyou-landing-portal .xiyou-cta-btn::after,
+  #xiyou-landing-portal .xiyou-feature-card,
+  .modal-window {
+    animation: none !important;
+  }
+}
