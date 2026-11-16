@@ -1441,10 +1441,12 @@ body {
   background: #543f2d;
   border-color: var(--gold-primary);
   color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
 }
 
 .battle-cmd-btn:active {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.97);
 }
 
 /* 战斗播报日志 */
@@ -5894,6 +5896,17 @@ body:not(.modern-mode) .dialogue-speaker-name {
   cursor: pointer !important;
   user-select: none !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6) !important;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease, box-shadow 0.16s ease;
+}
+
+.viewport-hud-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.12);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.72) !important;
+}
+
+.viewport-hud-btn:active {
+  transform: translateY(1px) scale(0.97);
 }
 
 #quest-ordeal-btn {
@@ -6942,5 +6955,9 @@ body {
   #xiyou-landing-portal .xiyou-feature-card,
   .modal-window {
     animation: none !important;
+  }
+  .battle-cmd-btn,
+  .viewport-hud-btn {
+    transition: none !important;
   }
 }
