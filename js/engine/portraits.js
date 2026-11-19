@@ -120,6 +120,11 @@ class MasterPortraitEngine {
       'shanlang': 'wolf_wild',
       'langyao': 'langyao'
     };
+    // 殿堂级工笔金墨主角与仙将立绘（高清艺术实绘）
+    this.customPortraitImages = {
+      'sun_wukong': 'assets/portraits/sun_wukong.jpg',
+      'heaven_general': 'assets/portraits/heaven_general.jpg'
+    };
     this.customMonsterImages = {
       'yuanhou_jiang': 'assets/monsters/yuanhou_jiang.jpg',
       'yuanhou_bing': 'assets/monsters/yuanhou_bing_portrait.svg',
@@ -260,7 +265,9 @@ class MasterPortraitEngine {
   // 兼容原有接口，输出纯净的 <img> 标签或高清图像
   getPortraitSvg(roleId, size = 64, options = {}) {
     const normId = this.normalizeRoleId(roleId, options.title);
-    const customImg = (this.customMonsterImages && (this.customMonsterImages[normId] || this.customMonsterImages[roleId]));
+    const customImg =
+      (this.customPortraitImages && (this.customPortraitImages[normId] || this.customPortraitImages[roleId]))
+      || (this.customMonsterImages && (this.customMonsterImages[normId] || this.customMonsterImages[roleId]));
     if (customImg) {
       const border = options.noBorder ? 'none' : '2.5px solid #ffd700';
       const shadow = options.noShadow ? 'none' : '0 4px 14px rgba(0,0,0,0.85), inset 0 0 10px rgba(255,215,0,0.4)';

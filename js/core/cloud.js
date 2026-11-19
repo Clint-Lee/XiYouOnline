@@ -68,10 +68,10 @@
   function mountChip() {
     chip = document.createElement('div');
     chip.id = 'cloud-save-chip';
-    chip.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:9990;display:flex;align-items:center;gap:6px;'
-      + 'padding:6px 12px;border-radius:999px;font:12.5px/1.4 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;'
-      + 'background:rgba(13,71,57,0.92);color:#d9efe6;cursor:pointer;user-select:none;border:1px solid rgba(251,191,36,0.35);'
-      + 'box-shadow:0 4px 14px rgba(0,0,0,0.45);backdrop-filter:blur(6px);';
+    chip.style.cssText = 'position:fixed;top:56px;right:24px;z-index:9000;display:flex;align-items:center;gap:6px;'
+      + 'padding:6px 13px;border-radius:999px;font:12.5px/1.4 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;'
+      + 'background:rgba(28,21,14,0.92);color:#fef0cd;cursor:pointer;user-select:none;border:1px solid rgba(230,184,92,0.45);'
+      + 'box-shadow:0 6px 18px rgba(0,0,0,0.52), inset 0 1px 0 rgba(255,215,0,0.16);backdrop-filter:blur(8px);';
     chip.addEventListener('click', onChipClick);
     document.body.appendChild(chip);
     render();
@@ -225,26 +225,18 @@
 
     const portal = document.getElementById('xiyou-landing-portal');
     if (portal) {
-      syncLandingPortalUI();
-      let enteredBefore = false;
-      try { enteredBefore = sessionStorage.getItem(ENTERED_KEY) === '1'; } catch {}
       const hasAuthedParam = window.location.search.includes('authed=1');
       if (hasAuthedParam) {
-        // 刚完成 Badge 统一认证回调：清理参数并确保保留在仙途入口主页，展示认证身份，等待玩家主动点击进入三界
-        try { sessionStorage.removeItem(ENTERED_KEY); } catch {}
+        try { sessionStorage.setItem(ENTERED_KEY, '1'); } catch {}
         try {
           const cleanSearch = window.location.search.replace(/[?&]authed=1/, '').replace(/^&/, '?');
           const cleanUrl = window.location.pathname + (cleanSearch && cleanSearch !== '?' ? cleanSearch : '');
           window.history.replaceState({}, '', cleanUrl || '/');
         } catch {}
       }
+      // 直接进入汉风西游 2D 神话世界，不再停留在 AI 营销特性卡落地页
+      portal.classList.add('is-hidden');
       syncLandingPortalUI();
-      // 只有此前已在当前会话明确点击过进入三界、且非刚刚登录回调返回时，才跳过主页；其余均停留在西游主页
-      if (enteredBefore && !hasAuthedParam) {
-        portal.classList.add('is-hidden');
-      } else {
-        portal.classList.remove('is-hidden');
-      }
     }
   }
 
