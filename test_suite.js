@@ -2211,7 +2211,7 @@ console.log('\n▶️ [测试 4] 左右阵营战斗、①②③速度决序、�
 
     // 校验 CSS 文件中关键样式的覆盖完整性
     const fs = require('fs');
-    const cssContent = fs.readFileSync('css/style.css', 'utf8');
+    const cssContent = fs.readFileSync(require('path').join(__dirname, 'css', 'style.css'), 'utf8');
     assert(cssContent.includes('.roster-modal-box'), 'CSS 包含 .roster-modal-box 样式定义');
     assert(cssContent.includes('.roster-dragon-header'), 'CSS 包含 .roster-dragon-header 样式定义');
     assert(cssContent.includes('.roster-main-body'), 'CSS 包含 .roster-main-body 样式定义');

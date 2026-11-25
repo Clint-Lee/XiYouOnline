@@ -6961,3 +6961,12 @@ body {
     transition: none !important;
   }
 }
+
+.nav-btn:focus-visible,
+.battle-cmd-btn:focus-visible,
+.viewport-hud-btn:focus-visible,
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible {
+  outline: 2px solid var(--gold-primary);
+  outline-offset: 2px;
+}
