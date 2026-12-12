@@ -304,15 +304,19 @@ class ParticleSystem {
         }
       }
 
-      if (p.life <= 0) {
-        this.particles.splice(i, 1);
+      if (p.life > 0) {
+        this.particles[writeIdx++] = p;
       }
     }
+    this.particles.length = writeIdx;
   }
 
   // 渲染微粒层
   render(ctx, camera) {
     ctx.save();
+    const viewW = camera?.viewportWidth || 1200;
+    const viewH = camera?.viewportHeight || 900;
+    const drawGlowDot = (typeof window !== 'undefined' && window.PixelFX && window.PixelFX.drawGlowDot) ? window.PixelFX.drawGlowDot : null;
 
     for (const p of this.particles) {
       let renderX = p.x;
@@ -324,17 +328,25 @@ class ParticleSystem {
         renderY = p.y - camera.y;
       }
 
+      if (renderX < -60 || renderX > viewW + 60 || renderY < -60 || renderY > viewH + 60) {
+        continue;
+      }
+
       const lifeRatio = p.life / p.maxLife;
 
       if (p.type === 'cloud_mist') {
         const currentAlpha = p.alpha * Math.sin(lifeRatio * Math.PI);
-        const grad = ctx.createRadialGradient(renderX, renderY, 0, renderX, renderY, p.radius);
-        grad.addColorStop(0, `rgba(${p.color}, ${currentAlpha})`);
-        grad.addColorStop(1, `rgba(${p.color}, 0)`);
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
-        ctx.fill();
+        if (drawGlowDot) {
+          drawGlowDot(ctx, renderX, renderY, p.radius, p.color, currentAlpha);
+        } else {
+          const grad = ctx.createRadialGradient(renderX, renderY, 0, renderX, renderY, p.radius);
+          grad.addColorStop(0, `rgba(${p.color}, ${currentAlpha})`);
+          grad.addColorStop(1, `rgba(${p.color}, 0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (p.type === 'petal') {
         ctx.save();
         ctx.translate(renderX, renderY);
@@ -352,22 +364,24 @@ class ParticleSystem {
       } else if (p.type === 'firefly') {
         const glow = 0.5 + Math.sin(p.pulse) * 0.5;
         const currentAlpha = glow * lifeRatio;
-        ctx.fillStyle = `rgba(${p.color}, ${currentAlpha})`;
-        ctx.shadowColor = `rgba(${p.color}, 0.9)`;
-        ctx.shadowBlur = 6;
-        ctx.beginPath();
-        ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        if (drawGlowDot) {
+          drawGlowDot(ctx, renderX, renderY, p.radius * 3.4, p.color, currentAlpha);
+        } else {
+          ctx.fillStyle = `rgba(${p.color}, ${currentAlpha})`;
+          ctx.beginPath();
+          ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (p.type === 'buddha_spark') {
         const currentAlpha = p.alpha * lifeRatio;
-        ctx.fillStyle = `rgba(${p.color}, ${currentAlpha})`;
-        ctx.shadowColor = '#ffd700';
-        ctx.shadowBlur = 4;
-        ctx.beginPath();
-        ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        if (drawGlowDot) {
+          drawGlowDot(ctx, renderX, renderY, p.radius * 3.2, p.color, currentAlpha);
+        } else {
+          ctx.fillStyle = `rgba(${p.color}, ${currentAlpha})`;
+          ctx.beginPath();
+          ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (p.type === 'horse_dust') {
         const currentAlpha = p.alpha * lifeRatio;
         ctx.fillStyle = `rgba(255, 255, 255, ${currentAlpha})`;
@@ -376,13 +390,17 @@ class ParticleSystem {
         ctx.fill();
       } else if (p.type === 'water_mist') {
         const currentAlpha = p.alpha * Math.sin(lifeRatio * Math.PI);
-        const grad = ctx.createRadialGradient(renderX, renderY, 0, renderX, renderY, p.radius);
-        grad.addColorStop(0, `rgba(${p.color}, ${currentAlpha})`);
-        grad.addColorStop(1, `rgba(${p.color}, 0)`);
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
-        ctx.fill();
+        if (drawGlowDot) {
+          drawGlowDot(ctx, renderX, renderY, p.radius * 1.8, p.color, currentAlpha);
+        } else {
+          const grad = ctx.createRadialGradient(renderX, renderY, 0, renderX, renderY, p.radius);
+          grad.addColorStop(0, `rgba(${p.color}, ${currentAlpha})`);
+          grad.addColorStop(1, `rgba(${p.color}, 0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (p.type === 'sand_dust') {
         const currentAlpha = p.alpha * lifeRatio;
         ctx.strokeStyle = `rgba(${p.color}, ${currentAlpha})`;
@@ -393,63 +411,65 @@ class ParticleSystem {
         ctx.stroke();
       } else if (p.type === 'purple_aurora') {
         const currentAlpha = p.alpha * Math.sin(lifeRatio * Math.PI);
-        ctx.fillStyle = `rgba(${p.color}, ${currentAlpha})`;
-        ctx.shadowColor = `rgba(${p.color}, 0.8)`;
-        ctx.shadowBlur = 5;
-        ctx.beginPath();
-        ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        if (drawGlowDot) {
+          drawGlowDot(ctx, renderX, renderY, p.radius * 2.4, p.color, currentAlpha);
+        } else {
+          ctx.fillStyle = `rgba(${p.color}, ${currentAlpha})`;
+          ctx.beginPath();
+          ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (p.type === 'demon_wisp') {
         const glow = 0.5 + Math.sin(p.pulse) * 0.5;
         const currentAlpha = glow * lifeRatio * 0.7;
-        ctx.fillStyle = `rgba(${p.color}, ${currentAlpha})`;
-        ctx.shadowColor = `rgba(${p.color}, 0.9)`;
-        ctx.shadowBlur = 8;
-        ctx.beginPath();
-        ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        if (drawGlowDot) {
+          drawGlowDot(ctx, renderX, renderY, p.radius * 3.5, p.color, currentAlpha);
+        } else {
+          ctx.fillStyle = `rgba(${p.color}, ${currentAlpha})`;
+          ctx.beginPath();
+          ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (p.type === 'sea_spray') {
         const currentAlpha = p.alpha * Math.sin(lifeRatio * Math.PI);
-        const grad = ctx.createRadialGradient(renderX, renderY, 0, renderX, renderY, p.radius);
-        grad.addColorStop(0, `rgba(235, 248, 255, ${currentAlpha})`);
-        grad.addColorStop(0.6, `rgba(180, 225, 255, ${currentAlpha * 0.5})`);
-        grad.addColorStop(1, 'rgba(150, 210, 255, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
-        ctx.fill();
+        if (drawGlowDot) {
+          drawGlowDot(ctx, renderX, renderY, p.radius * 2.0, '210, 240, 255', currentAlpha);
+        } else {
+          const grad = ctx.createRadialGradient(renderX, renderY, 0, renderX, renderY, p.radius);
+          grad.addColorStop(0, `rgba(235, 248, 255, ${currentAlpha})`);
+          grad.addColorStop(0.6, `rgba(180, 225, 255, ${currentAlpha * 0.5})`);
+          grad.addColorStop(1, 'rgba(150, 210, 255, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (p.type === 'golden_sand_glimmer') {
         const currentAlpha = p.alpha * (0.3 + 0.7 * Math.abs(Math.sin(p.pulse || (lifeRatio * Math.PI))));
-        ctx.fillStyle = `rgba(255, 220, 110, ${currentAlpha})`;
-        ctx.shadowColor = 'rgba(255, 215, 0, 0.8)';
-        ctx.shadowBlur = 5;
-        ctx.beginPath();
-        ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        if (drawGlowDot) {
+          drawGlowDot(ctx, renderX, renderY, p.radius * 3.0, '255, 218, 100', currentAlpha);
+        } else {
+          ctx.fillStyle = `rgba(255, 220, 110, ${currentAlpha})`;
+          ctx.beginPath();
+          ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (p.type === 'changan_blessing') {
         ctx.save();
         ctx.translate(renderX, renderY);
         ctx.rotate(p.rotation);
         if (p.isGold) {
           ctx.fillStyle = 'rgba(255, 215, 0, 0.85)';
-          ctx.shadowColor = '#ffd700';
-          ctx.shadowBlur = 4;
           ctx.globalAlpha = p.alpha * lifeRatio;
           ctx.beginPath();
           ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
           ctx.fill();
         } else {
           ctx.fillStyle = 'rgba(255, 175, 195, 0.85)';
-          ctx.shadowColor = 'rgba(255, 182, 193, 0.6)';
-          ctx.shadowBlur = 3;
           ctx.globalAlpha = p.alpha * lifeRatio;
           ctx.beginPath();
           ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.shadowBlur = 0;
           ctx.fillStyle = 'rgba(255, 240, 246, 0.52)';
           ctx.beginPath();
           ctx.ellipse(-p.size * 0.2, -p.size * 0.1, p.size * 0.4, p.size * 0.18, 0, 0, Math.PI * 2);
@@ -473,13 +493,14 @@ class ParticleSystem {
       } else if (p.type === 'spirit_mote') {
         const wave = 0.45 + 0.55 * Math.abs(Math.sin((p.pulse || 0) + (1 - lifeRatio) * 6));
         const currentAlpha = p.alpha * wave * Math.sin(lifeRatio * Math.PI);
-        ctx.fillStyle = `rgba(253, 230, 138, ${currentAlpha})`;
-        ctx.shadowColor = 'rgba(251, 191, 36, 0.7)';
-        ctx.shadowBlur = 5;
-        ctx.beginPath();
-        ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        if (drawGlowDot) {
+          drawGlowDot(ctx, renderX, renderY, p.radius * 3.0, '253, 224, 100', currentAlpha);
+        } else {
+          ctx.fillStyle = `rgba(253, 230, 138, ${currentAlpha})`;
+          ctx.beginPath();
+          ctx.arc(renderX, renderY, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
 

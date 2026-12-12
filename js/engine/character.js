@@ -635,6 +635,24 @@ class Character {
       }
       if (!modelToDraw) modelToDraw = 'martial_hero';
 
+      const isMushroom = (this.appearance === 'mushroom' || this.id.startsWith('prop_mushroom_') || this.name.includes('蘑菇'));
+      const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const useLifeMotion = !isMushroom && !reducedMotion && typeof HTMLCanvasElement !== 'undefined';
+
+      if (useLifeMotion) {
+        const footY = sy + this.height / 2;
+        ctx.save();
+        ctx.translate(sx, footY);
+        if (this.isMoving) {
+          const tiltDir = this.direction === 'left' ? -1 : (this.direction === 'right' ? 1 : 0);
+          if (tiltDir) ctx.rotate(tiltDir * 0.025);
+        } else {
+          const breath = Math.sin(Date.now() * 0.0032 + (this.x || 0) * 0.1) * 0.014;
+          ctx.scale(1 - breath * 0.5, 1 + breath);
+        }
+        ctx.translate(-sx, -footY);
+      }
+
       window.CharacterRenderer.drawModel(ctx, sx, sy, modelToDraw, {
         riderAppearance: this.appearance,
         direction: this.direction,
@@ -643,6 +661,10 @@ class Character {
         animFrame: this.animFrame,
         animTimer: this.animTimer
       });
+
+      if (useLifeMotion) {
+        ctx.restore();
+      }
     }
   }
 }

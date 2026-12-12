@@ -161,12 +161,12 @@ function sameOriginOk(req) {
 
 function startServer(port) {
   const server = http.createServer(async (req, res) => {
-    // 允许跨域读取静态资源；写接口由 sameOriginOk 保护
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-
     const route = req.url.split('?')[0];
+    if (!route.startsWith('/api/') && !route.startsWith('/auth/')) {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    }
 
     try {
       // ── Badge 统一登录 ──
@@ -305,12 +305,19 @@ function startServer(port) {
         // Reject symlinks that escape the public repository boundary.
         const realPath = fs.realpathSync(filePath);
         if (!realPath.startsWith(ROOT_DIR + path.sep)) { res.writeHead(404); res.end(); return; }
-        res.writeHead(200, {
+        const isVersionedAsset = reqPath !== '/index.html' && /[?&]v=/.test(req.url);
+        const cacheHeader = reqPath === '/index.html'
+          ? 'no-store, no-cache, must-revalidate, max-age=0, post-check=0, pre-check=0'
+          : (isVersionedAsset ? 'public, max-age=3600' : 'public, max-age=300');
+        const headers = {
           'Content-Type': getContentType(filePath),
-          'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0, post-check=0, pre-check=0',
-          'Pragma': 'no-cache',
-          'Expires': '0'
-        });
+          'Cache-Control': cacheHeader
+        };
+        if (reqPath === '/index.html') {
+          headers['Pragma'] = 'no-cache';
+          headers['Expires'] = '0';
+        }
+        res.writeHead(200, headers);
         fs.createReadStream(filePath).pipe(res);
       });
     } catch (error) {

@@ -11675,6 +11675,9 @@ class GameApp2D {
       }
 
       ctx.restore();
+      if (typeof window !== 'undefined' && window.PixelFX && window.PixelFX.drawBattleBurst) {
+        window.PixelFX.drawBattleBurst(ctx, fx.type, x, y, progress, fx);
+      }
       return true;
     });
   }
@@ -12708,28 +12711,45 @@ class GameApp2D {
     // 4. 鼠标点击金色仙气涟漪
     this.renderClickRipples();
 
-    // 4.5 渲染天宫·蟠桃胜境中的实体仙木与发光仙桃
-    if (this.currentMapId === 'tiangong_pantao' && mapData.peachTrees) {
-      this.renderPeachTrees(mapData.peachTrees);
+    // 4.5~7 统一按脚底 Y 轴升序深度排序渲染（蟠桃仙木 / NPC / 怪物 / 玩家实现真实 2.5D 前后遮挡）
+    const depthQueue = [];
+    if (this.currentMapId === 'tiangong_pantao' && Array.isArray(mapData.peachTrees)) {
+      for (const tree of mapData.peachTrees) {
+        depthQueue.push({
+          y: tree.y + 22,
+          render: () => this.renderPeachTrees([tree])
+        });
+      }
     }
 
-    // 5. NPC
-    this.npcs.forEach(npc => {
+    for (const npc of this.npcs) {
       const isNear = Math.hypot(npc.x - this.playerChar.x, npc.y - this.playerChar.y) < npc.interactRadius;
-      npc.render(this.ctx, this.camera, isNear);
-    });
+      depthQueue.push({
+        y: npc.y + (npc.height || 34) / 2,
+        render: () => npc.render(this.ctx, this.camera, isNear)
+      });
+    }
 
-    // 6. 怪物
-    this.monsters.forEach(m => {
+    for (const m of this.monsters) {
       if (m.x >= this.camera.x - 32 && m.x <= this.camera.x + this.camera.viewportWidth + 32 &&
         m.y >= this.camera.y - 32 && m.y <= this.camera.y + this.camera.viewportHeight + 32) {
         this.getShanhai().observe(m, this.currentMapId);
       }
-      m.render(this.ctx, this.camera, false);
+      depthQueue.push({
+        y: m.y + (m.height || 34) / 2,
+        render: () => m.render(this.ctx, this.camera, false)
+      });
+    }
+
+    depthQueue.push({
+      y: this.playerChar.y + (this.playerChar.height || 34) / 2,
+      render: () => this.playerChar.render(this.ctx, this.camera, false)
     });
 
-    // 7. 玩家
-    this.playerChar.render(this.ctx, this.camera, false);
+    depthQueue.sort((a, b) => a.y - b.y);
+    for (let i = 0; i < depthQueue.length; i++) {
+      depthQueue[i].render();
+    }
 
     // 8. ☯️ 八卦乾坤引路法阵 (双层旋转符文、地面太极流光投影与悬浮云纹牌匾)
     if (mapData.portals) {

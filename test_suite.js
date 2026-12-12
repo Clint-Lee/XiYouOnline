@@ -145,6 +145,7 @@ const filesToLoad = [
   'js/core/battle.js',
   'js/core/peachGarden.js',
   'js/core/save.js',
+  'js/engine/pixelfx.js',
   'js/engine/tilemap.js',
   'js/engine/character.js',
   'js/engine/minimap.js',

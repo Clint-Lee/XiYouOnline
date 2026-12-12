@@ -7,10 +7,29 @@
  * 4. 凡间草地、清溪动感流光波纹、青翠修竹与万寿山人参果灵树
  */
 
+const ANIMATED_TILES = new Set([
+  'water',
+  'dark_water',
+  'cloud_void',
+  'grass',
+  'beach_sand',
+  'crystal_portal',
+  'palace_eaves',
+  'blacksmith_forge',
+  'demon_cave_wall',
+  'yellow_sand',
+  'ginseng_tree',
+  'cave_lantern',
+  'cave_floor',
+  'wuxing_seal',
+  'demon_cave_floor'
+]);
+
 class TilemapEngine {
   constructor(tileSize = 32) {
     this.tileSize = tileSize;
     this.waterAnimTime = 0;
+    this._staticLayerCache = null;
     this.biomes = {
       huangfengling: { kind: 'sand', base: '#8b7857', detail: '#b7a078', path: '#8c7453' },
       liushahe: { kind: 'sand', base: '#786d50', detail: '#a29670', path: '#77634b' },
@@ -1753,6 +1772,42 @@ class TilemapEngine {
     return !solidTiles.includes(tileType);
   }
 
+  _getStaticLayer(mapData, sceneState = {}) {
+    if (typeof document === 'undefined' || typeof HTMLCanvasElement === 'undefined' || !mapData?.tiles) {
+      return null;
+    }
+    const mapW = (mapData.width || 0) * this.tileSize;
+    const mapH = (mapData.height || 0) * this.tileSize;
+    if (mapW <= 0 || mapH <= 0 || mapW > 4096 || mapH > 4096) {
+      return null;
+    }
+    const mapKey = `${mapData.id || mapData.name || 'map'}|${mapData.width}x${mapData.height}|${this.tileSize}`;
+    const cached = this._staticLayerCache;
+    if (cached && cached.key === mapKey && cached.tilesRef === mapData.tiles) {
+      return cached.canvas;
+    }
+
+    const canvas = document.createElement('canvas');
+    if (!(canvas instanceof HTMLCanvasElement)) return null;
+    canvas.width = mapW;
+    canvas.height = mapH;
+    const offCtx = canvas.getContext('2d');
+    if (!offCtx) return null;
+
+    for (let r = 0; r < mapData.height; r++) {
+      const row = mapData.tiles[r];
+      if (!row) continue;
+      for (let c = 0; c < mapData.width; c++) {
+        const tileType = row[c];
+        if (ANIMATED_TILES.has(tileType)) continue;
+        this.drawTile(offCtx, tileType, c * this.tileSize, r * this.tileSize, c, r, mapData, sceneState);
+      }
+    }
+
+    this._staticLayerCache = { key: mapKey, tilesRef: mapData.tiles, canvas };
+    return canvas;
+  }
+
   // 渲染整屏可见区域
   render(ctx, mapData, camera, sceneState = {}) {
     this.updateAnimation();
@@ -1769,13 +1824,33 @@ class TilemapEngine {
     const startRow = Math.max(0, Math.floor(camera.y / this.tileSize));
     const endRow = Math.min(mapData.height - 1, Math.ceil((camera.y + camera.viewportHeight) / this.tileSize));
 
-    // 2. 绘制瓦片层
-    for (let r = startRow; r <= endRow; r++) {
-      for (let c = startCol; c <= endCol; c++) {
-        const tileType = mapData.tiles[r][c];
-        const screenX = c * this.tileSize - camera.x;
-        const screenY = r * this.tileSize - camera.y;
-        this.drawTile(ctx, tileType, screenX, screenY, c, r, mapData, sceneState);
+    // 2. 绘制瓦片层（浏览器端对静态建筑/石砖/地面瓦片执行一次离屏烘焙，仅重绘动态水波/流云/灯火瓦片）
+    const staticCanvas = this._getStaticLayer(mapData, sceneState);
+    if (staticCanvas && startCol <= endCol && startRow <= endRow) {
+      const srcX = startCol * this.tileSize;
+      const srcY = startRow * this.tileSize;
+      const srcW = Math.min(staticCanvas.width - srcX, (endCol - startCol + 1) * this.tileSize);
+      const srcH = Math.min(staticCanvas.height - srcY, (endRow - startRow + 1) * this.tileSize);
+      if (srcW > 0 && srcH > 0) {
+        ctx.drawImage(staticCanvas, srcX, srcY, srcW, srcH, srcX - camera.x, srcY - camera.y, srcW, srcH);
+      }
+      for (let r = startRow; r <= endRow; r++) {
+        for (let c = startCol; c <= endCol; c++) {
+          const tileType = mapData.tiles[r][c];
+          if (!ANIMATED_TILES.has(tileType)) continue;
+          const screenX = c * this.tileSize - camera.x;
+          const screenY = r * this.tileSize - camera.y;
+          this.drawTile(ctx, tileType, screenX, screenY, c, r, mapData, sceneState);
+        }
+      }
+    } else {
+      for (let r = startRow; r <= endRow; r++) {
+        for (let c = startCol; c <= endCol; c++) {
+          const tileType = mapData.tiles[r][c];
+          const screenX = c * this.tileSize - camera.x;
+          const screenY = r * this.tileSize - camera.y;
+          this.drawTile(ctx, tileType, screenX, screenY, c, r, mapData, sceneState);
+        }
       }
     }
 
