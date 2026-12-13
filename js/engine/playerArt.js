@@ -3,17 +3,21 @@ window.PlayerArt = {
   draw(ctx, by, time, direction, moving, heaven = false, mounted = false) {
     ctx.save(); ctx.translate(0, by); if(direction === 'left') ctx.scale(-1,1);
     ctx.lineCap='round';ctx.lineJoin='round';
-    const back=direction==='up', step=moving?Math.sin(time*0.32)*2:0, wind=Math.sin(time*0.13)*1.3;
+    const back=direction==='up', step=moving?Math.sin(time*0.32)*2.2:0, wind=Math.sin(time*0.24)*2.4;
+    const idleArm = moving ? 0 : Math.sin(time * 0.28) * 1.3;
+    const blinkCycle = time > 0 ? ((time * 0.16) % 4.2) : 0;
+    const isBlinking = blinkCycle > 4.02;
     const metal=heaven?'#e0bf76':'#c7b78a', deep=heaven?'#30364b':'#1f3541', cloth=heaven?'#742f3c':'#315d65';
     const line=(points,color,width=1)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();};
     const shape=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
     const oval=(x,y,rx,ry,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();};
     const gradient=(a,b)=>{const g=ctx.createLinearGradient(-9,-14,10,13);g.addColorStop(0,a);g.addColorStop(0.55,b);g.addColorStop(1,deep);return g;};
-    // 身后衣摆与剑鞘，色块收敛，避免大红披风盖住整个身体。
+    // 身后衣摆与剑鞘，加清晰深墨轮廓线与动态摆幅，视觉更具国风工笔立体感。
     ctx.fillStyle=gradient(heaven?'#b44d53':'#6a9894',cloth);ctx.beginPath();ctx.moveTo(-7,-13);ctx.lineTo(5,-13);
     ctx.bezierCurveTo(8,0,8+wind,7,11+wind,11);ctx.quadraticCurveTo(0,15,-11+wind,10);ctx.quadraticCurveTo(-8,0,-7,-13);ctx.fill();
+    ctx.strokeStyle='rgba(20, 14, 10, 0.55)';ctx.lineWidth=0.7;ctx.stroke();
     line([[-7,-8],[-8+wind,8],[-4+wind,11]],heaven?'#bf8f64':'#a9c2bd',0.7);
-    ctx.save();ctx.translate(-8,-3);ctx.rotate(0.22);ctx.fillStyle='#253440';ctx.beginPath();ctx.roundRect(-1.5,-10,3,23,1);ctx.fill();
+    ctx.save();ctx.translate(-8,-3);ctx.rotate(0.22 + Math.sin(time * 0.2) * 0.04);ctx.fillStyle='#253440';ctx.beginPath();ctx.roundRect(-1.5,-10,3,23,1);ctx.fill();
     line([[-2,-7],[2,-7]],metal,1.5);line([[0,-13],[0,-8]],'#a88d67',2);line([[0,7],[0,11]],metal,1);ctx.restore();
     // 靴子与重心：骑乘时屈膝落在鞍侧，步行时小幅交替。
     if(mounted){line([[-4,3],[-9,8],[-7,17]],deep,4);line([[4,3],[9,6],[6,15]],'#303c48',3.5);oval(-6,17,4,1.6,'#202632');oval(7,15,3,1.4,'#202632');}
@@ -49,21 +53,27 @@ window.PlayerArt = {
     line([[5,1],[6,7]],'#a97760',0.8);oval(6,7,1.5,2,'#c8d4bd');
     line([[-7,0],[-9,6+wind]],heaven?'#d95d61':'#d3ab65',1.2);
     oval(-9,7+wind,1,1.6,heaven?'#e6b777':'#c8d5b2');
-    // 肩、袖、护腕与手掌沿身体自然垂落，骑乘时右手握缰。
+    // 肩、袖、护腕与手掌沿身体自然垂落（站立时也有微晃蓄势，骑乘时右手握缰）。
     for(const side of [-1,1]){
-      const x=side*8, y=mounted && side===1?-5:step*side*0.3;
-      line([[x,-10],[x+side,-4],[mounted&&side===1?5:x+side,y]],heaven?'#5a5b60':'#426e7d',4.1);
-      line([[x+side,-2],[mounted&&side===1?5:x+side,y]],metal,2.7);
-      oval(mounted&&side===1?5:x+side,y+1.2,1.6,2,'#d7ae8d');
+      const x=side*8, y=mounted && side===1?-5:(step*side*0.3 + idleArm*side*0.7);
+      line([[x,-10],[x+side*1.2,-4],[mounted&&side===1?5:x+side*1.1,y]],heaven?'#5a5b60':'#426e7d',4.1);
+      line([[x+side*1.1,-2],[mounted&&side===1?5:x+side*1.1,y]],metal,2.7);
+      oval(mounted&&side===1?5:x+side*1.1,y+1.2,1.6,2,'#d7ae8d');
     }
     ctx.fillStyle='#d7ae8d';ctx.fillRect(-2,-18,4,5);
     const skin=ctx.createRadialGradient(-1.5,-23,0.5,0,-21,7);
     skin.addColorStop(0,'#f4ddbd');skin.addColorStop(1,'#c2997c');oval(0,-21,5.1,6,skin);
+    ctx.strokeStyle='rgba(80, 50, 35, 0.35)';ctx.lineWidth=0.6;ctx.beginPath();ctx.ellipse(0,-21,5.1,6,0,0,Math.PI*2);ctx.stroke();
     if(!back){
       line([[-3.6,-23.2],[-2.4,-23.5],[-1.3,-23]],'#4f3832',0.8);line([[1.2,-23],[2.4,-23.5],[3.6,-23.2]],'#4f3832',0.8);
-      oval(-2.3,-21.5,1.2,0.7,'#e1ceb3');oval(2.3,-21.5,1.2,0.7,'#e1ceb3');
-      oval(-2.2,-21.5,0.7,0.7,'#3d3332');oval(2.4,-21.5,0.7,0.7,'#3d3332');
-      oval(-2.6,-21.8,0.3,0.25,'#f7e9d3');oval(2,-21.8,0.3,0.25,'#f7e9d3');
+      if (isBlinking) {
+        line([[-3.4,-21.4],[-1.2,-21.4]],'#3d3332',1.0);
+        line([[1.2,-21.4],[3.4,-21.4]],'#3d3332',1.0);
+      } else {
+        oval(-2.3,-21.5,1.2,0.7,'#e1ceb3');oval(2.3,-21.5,1.2,0.7,'#e1ceb3');
+        oval(-2.2,-21.5,0.7,0.7,'#3d3332');oval(2.4,-21.5,0.7,0.7,'#3d3332');
+        oval(-2.6,-21.8,0.3,0.25,'#f7e9d3');oval(2,-21.8,0.3,0.25,'#f7e9d3');
+      }
       line([[0,-20.6],[0.6,-19]],'#b38c73',0.6);line([[-1.4,-18.2],[0,-17.9],[1.4,-18.2]],'#9e6c5f',0.6);
     }
     if(heaven){

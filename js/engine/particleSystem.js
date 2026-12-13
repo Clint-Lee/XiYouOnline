@@ -283,7 +283,8 @@ class ParticleSystem {
   update(mapId, viewportW, viewportH) {
     this.spawnWeather(mapId, viewportW, viewportH);
 
-    for (let i = this.particles.length - 1; i >= 0; i--) {
+    let writeIdx = 0;
+    for (let i = 0, len = this.particles.length; i < len; i++) {
       const p = this.particles[i];
       p.x += p.vx;
       p.y += p.vy;

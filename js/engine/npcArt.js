@@ -11,7 +11,7 @@ window.NpcArt = {
       this.drawNamedNpc(ctx, id, by, time, direction); return;
     }
     ctx.save();ctx.translate(0,by);if(direction==='left')ctx.scale(-1,1);
-    const king=id==='baoxiang_king',princess=id==='baihuaxiu',scholar=id==='changan_scholar',girl=!king&&!scholar,sway=Math.sin(time*0.13)*0.6;
+    const king=id==='baoxiang_king',princess=id==='baihuaxiu',scholar=id==='changan_scholar',girl=!king&&!scholar,sway=Math.sin(time*0.22)*1.6,armBob=Math.sin(time*0.28)*1.1,blink=time>0&&((time*0.16)%4.4)>4.22;
     const oval=(x,y,rx,ry,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();};
     const line=(points,color,width=1)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();};
     const shape=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();};
@@ -20,9 +20,9 @@ window.NpcArt = {
     ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-6,-10);ctx.quadraticCurveTo(-9,1,-11+sway,10);ctx.quadraticCurveTo(0,14,11+sway,10);ctx.quadraticCurveTo(9,1,6,-10);ctx.closePath();ctx.fill();
     if(girl){shape([[-5,-1],[5,-1],[8,10],[-8,10]],princess?'#a58eae':'#b190a0');line([[-3,1],[-4,10]],'#d8bfc3',0.6);line([[3,1],[4,10]],'#725e82',0.6);}
     line([[-4,-10],[1,-4],[5,-10]],'#e0d5bd',1.2);line([[-7,0],[7,0]],king?'#c3a16c':princess?'#d6bd93':'#b9b89e',2);
-    for(const side of [-1,1]){line([[side*6,-7],[side*10,-1],[side*5,2]],king?'#a38463':princess?'#9a7999':scholar?'#547b82':'#52728b',4);oval(side*5,2,1.6,1.4,'#e0bba0');}
+    for(const side of [-1,1]){line([[side*6,-7],[side*10,-1+armBob*side],[side*5,2+armBob]],king?'#a38463':princess?'#9a7999':scholar?'#547b82':'#52728b',4);oval(side*5,2+armBob,1.6,1.4,'#e0bba0');}
     oval(0,-16,5.4,6.5,king?'#cfac8a':'#edcab0');ctx.fillStyle='#30303b';ctx.beginPath();ctx.arc(0,-19,6,Math.PI,0);ctx.fill();
-    line([[-3.8,-18],[-1.4,-18.6]],'#554239',0.7);line([[1.4,-18.6],[3.8,-18]],'#554239',0.7);oval(-2.4,-16.7,1,0.6,'#33333c');oval(2.4,-16.7,1,0.6,'#33333c');line([[-1.7,-12.5],[1.7,-12.5]],'#af7a73',0.6);
+    line([[-3.8,-18],[-1.4,-18.6]],'#554239',0.7);line([[1.4,-18.6],[3.8,-18]],'#554239',0.7);if(blink){line([[-3.2,-16.7],[-1.6,-16.7]],'#33333c',0.9);line([[1.6,-16.7],[3.2,-16.7]],'#33333c',0.9);}else{oval(-2.4,-16.7,1,0.6,'#33333c');oval(2.4,-16.7,1,0.6,'#33333c');}line([[-1.7,-12.5],[1.7,-12.5]],'#af7a73',0.6);
     if(king){
       shape([[-6,-20],[-7,-29],[-3,-25],[0,-31],[3,-25],[7,-29],[6,-20]],'#cbb078');line([[-6,-21],[6,-21]],'#f0d5a0',1.2);oval(0,-24,1.7,2,'#477d83');
       shape([[-4,-13],[0,-9],[4,-13],[3,-8],[0,-5],[-3,-8]],'#615047');for(let i=0;i<3;i++)line([[-5,3+i*2],[5,3+i*2]],'#cdb17e',0.6);line([[10,10],[10,-8]],'#ac9365',1.8);oval(10,-9,2.7,2.7,'#cbbd85');
@@ -40,7 +40,7 @@ window.NpcArt = {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const emperor = id === 'tangtaizong', girl = id === 'gaocuilan';
     const laojun = id === 'taishang_laojun', hermit = id === 'xuanfeng_daoshi';
-    const back = direction === 'up', sway = Math.sin(time * 0.12) * 0.7;
+    const back = direction === 'up', sway = Math.sin(time * 0.22) * 1.6, armBob = Math.sin(time * 0.28) * 1.1, blink = time > 0 && ((time * 0.16) % 4.5) > 4.32;
     const colors = emperor ? ['#bba26c', '#604c36', '#e9cf92'] : girl ? ['#a7b8a7', '#54756a', '#e0d5bc'] :
       laojun ? ['#d5c6a9', '#8b816e', '#d9ae6b'] : hermit ? ['#849a87', '#465f58', '#c9b987'] : ['#b5abc3', '#655979', '#d3c39a'];
     const oval = (x, y, rx, ry, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); };
@@ -51,10 +51,10 @@ window.NpcArt = {
     ctx.fillStyle = robe; ctx.beginPath(); ctx.moveTo(-6, -14); ctx.quadraticCurveTo(-10, -4, -12 + sway, 11);
     ctx.quadraticCurveTo(0, 16, 12 + sway, 11); ctx.quadraticCurveTo(10, -4, 6, -14); ctx.closePath(); ctx.fill();
     for (const side of [-1, 1]) {
-      ctx.fillStyle = robe; ctx.beginPath(); ctx.moveTo(side * 5, -13); ctx.quadraticCurveTo(side * 12, -10, side * 15, 0);
-      ctx.lineTo(side * 7, 3); ctx.lineTo(side * 5, -7); ctx.fill();
-      line([[side * 7, 1], [side * 13, -1]], colors[2], 0.8);
-      oval(side * 9, 0, 1.8, 1.5, '#d9b493');
+      ctx.fillStyle = robe; ctx.beginPath(); ctx.moveTo(side * 5, -13); ctx.quadraticCurveTo(side * 12, -10, side * 15, armBob * side);
+      ctx.lineTo(side * 7, 3 + armBob * 0.5); ctx.lineTo(side * 5, -7); ctx.fill();
+      line([[side * 7, 1], [side * 13, -1 + armBob * side]], colors[2], 0.8);
+      oval(side * 9, armBob * side, 1.8, 1.5, '#d9b493');
       line([[side * 4, 2], [side * 6, 11]], colors[2], 0.65);
     }
     line([[-4, -13], [2, -5], [3, 11]], '#e8dfc8', 1.1);
@@ -67,7 +67,12 @@ window.NpcArt = {
     else {
       line([[-4, -22], [-1.4, -22.6]], girl ? '#5c4437' : '#e7e1d0', 0.9);
       line([[1.4, -22.6], [4, -22]], girl ? '#5c4437' : '#e7e1d0', 0.9);
-      oval(-2.4, -20.5, 0.8, 0.6, '#38363a'); oval(2.4, -20.5, 0.8, 0.6, '#38363a');
+      if (blink) {
+        line([[-3.2, -20.5], [-1.6, -20.5]], '#38363a', 0.9);
+        line([[1.6, -20.5], [3.2, -20.5]], '#38363a', 0.9);
+      } else {
+        oval(-2.4, -20.5, 0.8, 0.6, '#38363a'); oval(2.4, -20.5, 0.8, 0.6, '#38363a');
+      }
       line([[0, -19], [0.5, -17.5]], '#ab846b', 0.6); line([[-1.8, -15.9], [0, -15.5], [1.8, -15.9]], '#9f7363', 0.6);
     }
     if (emperor) {

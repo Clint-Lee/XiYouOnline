@@ -132,6 +132,14 @@ class Character {
 
     this.patrolRadius = options.patrolRadius || 40;
     this.patrolTimer = 0;
+
+    // 确定性实体相位偏移（不消耗全局 Math.random，保持测试完全确定性）
+    let h = 0;
+    const idSeed = String(this.id || this.name || 'char');
+    for (let i = 0; i < idSeed.length; i++) {
+      h = (h * 31 + idSeed.charCodeAt(i)) & 0x7fffffff;
+    }
+    this._idlePhase = (h % 628) * 0.01;
   }
 
   updatePatrol(mapData, tilemapEngine) {
@@ -275,9 +283,13 @@ class Character {
 
     ctx.save();
 
-    const isMushroom = (this.appearance === 'mushroom' || this.id.startsWith('prop_mushroom_') || this.name.includes('蘑菇'));
+    const idStr = String(this.id || '');
+    const nameStr = String(this.name || '');
+    const isMushroom = (this.appearance === 'mushroom' || idStr.startsWith('prop_mushroom_') || nameStr.includes('蘑菇'));
 
     // 1. 脚底神话柔光影子与仙家气脉 (植物道具使用轻量贴地草木微影)
+    const nowSec = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001 + (this._idlePhase || 0);
+    const shadowBreath = (!isMushroom && !this.isMoving) ? Math.sin(nowSec * 3.1) * 0.9 : 0;
     if (isMushroom) {
       ctx.fillStyle = 'rgba(15, 30, 10, 0.45)';
       ctx.beginPath();
@@ -286,7 +298,7 @@ class Character {
     } else {
       ctx.fillStyle = 'rgba(10, 8, 6, 0.45)';
       ctx.beginPath();
-      ctx.ellipse(screenX, screenY + this.height / 2 - 2, 14, 5.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(screenX, screenY + this.height / 2 - 2, Math.max(10, 14 - shadowBreath * 0.6), 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -635,20 +647,36 @@ class Character {
       }
       if (!modelToDraw) modelToDraw = 'martial_hero';
 
-      const isMushroom = (this.appearance === 'mushroom' || this.id.startsWith('prop_mushroom_') || this.name.includes('蘑菇'));
+      const idStr = String(this.id || '');
+      const nameStr = String(this.name || '');
+      const appStr = String(modelToDraw || '').toLowerCase();
+      const isMushroom = (this.appearance === 'mushroom' || idStr.startsWith('prop_mushroom_') || nameStr.includes('蘑菇'));
+      const isStaticProp = isMushroom || appStr.includes('statue') || appStr.includes('altar') || appStr.includes('vortex') || appStr.includes('stele');
       const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const useLifeMotion = !isMushroom && !reducedMotion && typeof HTMLCanvasElement !== 'undefined';
+      const useLifeMotion = !isStaticProp && !reducedMotion && typeof HTMLCanvasElement !== 'undefined';
+      const nowSec = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001 + (this._idlePhase || 0);
+      const liveAnimTimer = this.isMoving ? (this.animTimer || nowSec * 12) : (nowSec * 6.5);
 
       if (useLifeMotion) {
         const footY = sy + this.height / 2;
         ctx.save();
         ctx.translate(sx, footY);
         if (this.isMoving) {
+          const stridePhase = nowSec * 10.5;
           const tiltDir = this.direction === 'left' ? -1 : (this.direction === 'right' ? 1 : 0);
-          if (tiltDir) ctx.rotate(tiltDir * 0.025);
+          const bounceY = -Math.abs(Math.sin(stridePhase)) * 3.0;
+          const squash = Math.sin(stridePhase * 2) * 0.036;
+          ctx.translate(0, bounceY);
+          if (tiltDir) ctx.rotate(tiltDir * 0.055 + Math.sin(stridePhase) * 0.025);
+          ctx.scale(1 - squash * 0.6, 1 + squash);
         } else {
-          const breath = Math.sin(Date.now() * 0.0032 + (this.x || 0) * 0.1) * 0.014;
-          ctx.scale(1 - breath * 0.5, 1 + breath);
+          // 明显的活体站立动态：左右微晃 + 胸腔呼吸起伏 + 轻柔重心律动
+          const idleSway = Math.sin(nowSec * 2.15) * 0.048;
+          const idleBreath = Math.sin(nowSec * 3.1) * 0.042;
+          const idleLift = -Math.abs(Math.sin(nowSec * 1.55)) * 1.6;
+          ctx.translate(0, idleLift);
+          ctx.rotate(idleSway);
+          ctx.scale(1 - idleBreath * 0.45, 1 + idleBreath);
         }
         ctx.translate(-sx, -footY);
       }
@@ -659,7 +687,7 @@ class Character {
         isMoving: this.isMoving,
         isRiding: this.isRiding,
         animFrame: this.animFrame,
-        animTimer: this.animTimer
+        animTimer: liveAnimTimer
       });
 
       if (useLifeMotion) {
@@ -815,9 +843,10 @@ class CharacterRenderer {
     }
 
     ctx.save();
-    // 呼吸起伏与行走漫步微晃动
-    const walkBob = isMoving ? Math.sin(animTimer * 0.35) * 3 : 0;
-    const walkTilt = isMoving ? Math.sin(animTimer * 0.35) * 0.08 : 0;
+    // 呼吸浮动与妖煞律动（即使待机原地也会灵动漂浮与微晃）
+    const idleFloat = Math.sin(animTimer * 0.35) * 2.6;
+    const walkBob = isMoving ? Math.sin(animTimer * 0.65) * 3.2 : idleFloat;
+    const walkTilt = isMoving ? Math.sin(animTimer * 0.5) * 0.085 : Math.sin(animTimer * 0.22) * 0.045;
     ctx.translate(0, by + walkBob);
     ctx.rotate(walkTilt);
 
@@ -827,21 +856,37 @@ class CharacterRenderer {
     }
 
     ctx.save();
-    ctx.shadowBlur = assetPath.endsWith('.jpg') ? 10 : 2;
-    ctx.shadowColor = assetPath.includes('jpg') ? 'rgba(255, 215, 0, 0.45)' : 'rgba(74, 222, 128, 0.4)';
-
     if (assetPath.endsWith('.jpg')) {
       const radius = 23;
+      const orbitAngle = animTimer * 0.16;
+      // 外圈旋转妖神金环与四颗游走灵珠，增强 BOSS 气场
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 215, 0, 0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, -radius - 2, radius + 4.5, orbitAngle, orbitAngle + Math.PI * 1.45);
+      ctx.stroke();
+      for (let orb = 0; orb < 3; orb++) {
+        const oa = orbitAngle + orb * (Math.PI * 2 / 3);
+        const ox = Math.cos(oa) * (radius + 4.5);
+        const oy = -radius - 2 + Math.sin(oa) * (radius + 4.5);
+        ctx.fillStyle = orb === 0 ? '#ffd700' : '#ff6b81';
+        ctx.beginPath();
+        ctx.arc(ox, oy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
       ctx.beginPath();
       ctx.arc(0, -radius - 2, radius, 0, Math.PI * 2);
       ctx.closePath();
       ctx.strokeStyle = '#ffd700';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.6;
       ctx.stroke();
       ctx.clip();
       ctx.drawImage(img, -radius, -radius * 2 - 2, radius * 2, radius * 2);
     } else {
-      const targetH = 50;
+      const targetH = 52;
       const aspect = img.naturalWidth / img.naturalHeight;
       const targetW = targetH * (aspect || 1);
       ctx.drawImage(img, -targetW / 2, 12 - targetH, targetW, targetH);

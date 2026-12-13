@@ -157,6 +157,10 @@ class GameApp2D {
     this.autoMoveTargetCallback = null;
     this.clickRipples = [];
     this.isTransitioning = false;
+    this._mapTreasures = [];
+    this._speedBuffUntil = 0;
+    this.battleRage = 25;
+    this._springRageBonus = 0;
 
     // 钟馗日常抓鬼任务
     this.ghostQuest = {
@@ -330,7 +334,7 @@ class GameApp2D {
 
     if (!loadedSave) {
       const initMap = urlParams.get('map') || 'tiangong_palace';
-      this.loadMap(initMap);
+      this.loadMap(initMap, null, { forceTransition: true, duration: 0 });
       if (urlParams.get('px') && this.playerChar) {
         this.playerChar.x = parseInt(urlParams.get('px'));
         this.playerChar.y = parseInt(urlParams.get('py'));
@@ -930,6 +934,14 @@ class GameApp2D {
         }
 
         this.isSaveCorrupted = false;
+        this.isTransitioning = false;
+        this.isPaused = false;
+        if (this.tilemap) this.tilemap._staticLayerCache = null;
+        if (this.particleSystem) this.particleSystem.particles = [];
+        this._mapTreasures = [];
+        this._speedBuffUntil = 0;
+        this.battleRage = 25;
+        this._springRageBonus = 0;
         // 内存状态立即同步复位至天宫序章
         this.shownChapterSet = new Set();
         this.storyPhase = 'heaven_prologue';
@@ -1524,6 +1536,9 @@ class GameApp2D {
     if (this.currentMapId === mapId && !customSpawn && !options.forceTransition) {
       this._mapDestination = null;
       this.refreshMapNpcs();
+      if ((!this._mapTreasures || this._mapTreasures.length === 0) && targetMapData) {
+        this._spawnMapTreasures(mapId, targetMapData);
+      }
       this.isTransitioning = false;
       overlay?.classList.remove('active', 'fade-out');
       if (typeof options.onComplete === 'function') options.onComplete();
@@ -1682,6 +1697,7 @@ class GameApp2D {
     }
 
     this._rebuildMapEntities(mapData, true);
+    this._spawnMapTreasures(mapId, mapData);
 
     if (window.Sound && window.Sound.playBeep) {
       try { window.Sound.playBeep(); } catch (e) { }
@@ -2117,6 +2133,9 @@ class GameApp2D {
           return;
         } else if (e.key === 'r' || e.key === 'R') {
           this.initiateCombatAction('capture');
+          return;
+        } else if (e.key === 'u' || e.key === 'U') {
+          if ((this.battleRage || 0) >= 100) this.triggerBattleUltimate();
           return;
         }
       }
@@ -2752,39 +2771,47 @@ class GameApp2D {
   gameLoop(timestamp) {
     requestAnimationFrame((t) => this.gameLoop(t));
 
-    if (!timestamp) {
-      this.update();
-      this.render();
-      return;
-    }
+    try {
+      if (!timestamp) {
+        this.update();
+        this.render();
+        return;
+      }
 
-    if (!this._lastLoopTimestamp) {
+      if (!this._lastLoopTimestamp) {
+        this._lastLoopTimestamp = timestamp;
+        this._loopAccumulator = 0;
+      }
+
+      let delta = timestamp - this._lastLoopTimestamp;
       this._lastLoopTimestamp = timestamp;
-      this._loopAccumulator = 0;
+
+      // 后台切回或卡顿异常保护：限制单帧最大补进时间为 100ms (最多执行 6 次 16.6ms 逻辑步)
+      if (delta > 100) delta = 100;
+      if (delta < 0) delta = 0;
+
+      this._loopAccumulator = (this._loopAccumulator || 0) + delta;
+      const FIXED_STEP = 1000 / 60; // 16.6667ms
+      let steps = 0;
+      while (this._loopAccumulator >= FIXED_STEP && steps < 6) {
+        this.update(FIXED_STEP);
+        this._loopAccumulator -= FIXED_STEP;
+        steps++;
+      }
+
+      // 若仍有过多余量，截断以防雪崩
+      if (this._loopAccumulator > FIXED_STEP * 2) {
+        this._loopAccumulator = 0;
+      }
+
+      this.render();
+    } catch (loopErr) {
+      const msg = loopErr?.message || String(loopErr);
+      if (this._lastLoopErrMsg !== msg) {
+        this._lastLoopErrMsg = msg;
+        console.warn('[GameLoop Recovered]', msg);
+      }
     }
-
-    let delta = timestamp - this._lastLoopTimestamp;
-    this._lastLoopTimestamp = timestamp;
-
-    // 后台切回或卡顿异常保护：限制单帧最大补进时间为 100ms (最多执行 6 次 16.6ms 逻辑步)
-    if (delta > 100) delta = 100;
-    if (delta < 0) delta = 0;
-
-    this._loopAccumulator = (this._loopAccumulator || 0) + delta;
-    const FIXED_STEP = 1000 / 60; // 16.6667ms
-    let steps = 0;
-    while (this._loopAccumulator >= FIXED_STEP && steps < 6) {
-      this.update(FIXED_STEP);
-      this._loopAccumulator -= FIXED_STEP;
-      steps++;
-    }
-
-    // 若仍有过多余量，截断以防雪崩
-    if (this._loopAccumulator > FIXED_STEP * 2) {
-      this._loopAccumulator = 0;
-    }
-
-    this.render();
   }
 
   // 状态更新
@@ -2811,6 +2838,10 @@ class GameApp2D {
     // 🌊 龙宫与东海海域：辟水神诀加持，在水底如履平地，享受水流推力 +15% 极速畅游！
     if (this.currentMapId === 'shuijinggong' || this.currentMapId === 'longgong_palace' || this.currentMapId === 'donghai_coast') {
       finalSpeed = Math.max(finalSpeed, baseSpeed * GAME_SPEED_CONFIG.WATER_SPEED_MULTIPLIER * (1 + speedBonus));
+    }
+
+    if (Date.now() < (this._speedBuffUntil || 0)) {
+      finalSpeed *= 1.32;
     }
 
     this.playerChar.speed = finalSpeed;
@@ -2956,8 +2987,18 @@ class GameApp2D {
     // 8. 更新环境粒子系统与马蹄踏云烟尘
     if (this.particleSystem && this.canvas) {
       this.particleSystem.update(this.currentMapId, this.canvas.width, this.canvas.height);
-      if (this.playerChar.isMoving && this.playerChar.isRiding) {
+      if (this.playerChar.isMoving && (this.playerChar.isRiding || Date.now() < (this._speedBuffUntil || 0))) {
         this.particleSystem.spawnHorseDust(this.playerChar.x, this.playerChar.y);
+      }
+    }
+
+    // 8.5 拾取大地图「仙缘灵匣 / 聚灵仙泉 / 筋斗云符」奇遇宝箱
+    if (Array.isArray(this._mapTreasures) && this._mapTreasures.length > 0 && this.playerChar) {
+      for (const tr of this._mapTreasures) {
+        if (tr.collected) continue;
+        if (Math.hypot(tr.x - this.playerChar.x, tr.y - this.playerChar.y) < 28) {
+          this._collectMapTreasure(tr);
+        }
       }
     }
 
@@ -9115,6 +9156,8 @@ class GameApp2D {
     this.combatSpeedMultiplier = this.getCombatSpeedPref ? this.getCombatSpeedPref() : 1;
     this.battleVictoryCallback = onVictoryCallback;
     this.battleDefeatCallback = onDefeatCallback;
+    this.battleRage = Math.min(100, 25 + (this._springRageBonus || 0));
+    this._springRageBonus = 0;
 
     this.startBattleCountdown();
     this.renderBattleInterface();
@@ -9644,6 +9687,8 @@ class GameApp2D {
       this.chooseCombatAction('flee');
     } else if (action === 'defend') {
       this.chooseCombatAction('defend');
+    } else if (action === 'ultimate') {
+      this.triggerBattleUltimate();
     }
   }
 
@@ -9845,6 +9890,11 @@ class GameApp2D {
               <span>${this.playerData ? `[Lv.${this.playerData.level || 1}] ${this.playerData.name}` : '侠士'}</span>
             </div>
 
+            <div class="battle-banner-pill" id="battle-rage-pill" title="灵韵怒气满 100% 可施放【天罡无双】奥义 [U]" style="display:inline-flex;align-items:center;gap:5px;border-color:${(this.battleRage || 0) >= 100 ? '#ffd700' : '#c59b27'};${(this.battleRage || 0) >= 100 ? 'background:rgba(160,25,20,0.85);box-shadow:0 0 10px rgba(255,215,0,0.5);' : ''}">
+              <span>🔥 怒气</span>
+              <span id="battle-rage-value" style="color:${(this.battleRage || 0) >= 100 ? '#ffeaa7' : '#fbbf24'};font-weight:bold;">${Math.min(100, Math.round(this.battleRage || 0))}%</span>
+            </div>
+
           </div>
         </div>
 
@@ -9894,8 +9944,10 @@ class GameApp2D {
           <!-- 战场全景与角色模型 Canvas -->
           <canvas id="battle-scene-canvas"></canvas>
 
-          <!-- 3. 中央：暗红漆金蜂窝六边形按键矩阵 (复刻图3核心按键) 与 绝技选择面板 (常驻DOM，稳定定位) -->
           <div class="battle-honeycomb-menu-container ${this.battleTargetMenuOpen ? 'is-targeting' : ''}" id="battle-honeycomb-menu" style="${this.currentBattle.status === 'executing' ? 'opacity:0.35;pointer-events:none;' : 'opacity:1;pointer-events:auto;'}">
+            ${(this.battleRage || 0) >= 100 && !this.battleSkillMenuOpen && !this.battleTargetMenuOpen ? `
+              <button type="button" onclick="window.App2D.handleHexCombatAction('ultimate')" style="margin-bottom:6px;padding:5px 12px;border-radius:999px;border:1.5px solid #ffd700;background:linear-gradient(135deg,#b32424,#d97706);color:#fff8dc;font-size:11.5px;font-weight:900;cursor:pointer;box-shadow:0 0 14px rgba(255,215,0,0.55);letter-spacing:0.5px;">⚡ 天罡无双 [U]</button>
+            ` : ''}
             <!-- 常驻七蜂窝指令矩阵 -->
             <svg viewBox="0 0 148 240" class="hex-btn-cluster" id="battle-hex-svg" style="display:${(this.battleSkillMenuOpen || this.battleTargetMenuOpen) ? 'none' : 'block'};width:142px;height:230px;">
               <defs>
@@ -11808,6 +11860,12 @@ class GameApp2D {
         else if (step.isCrit || effectType === 'sacrifice' || effectType === 'thunder' || step.type === 'boss_special_cast') window.Sound.playCrit();
         else if (offensive) window.Sound.playHit();
       }
+      if (this.currentBattle && offensive && !selfDamage) {
+        const rageGain = enemyAttacker ? 12 : (step.isCrit ? 28 : 18);
+        this.battleRage = Math.min(100, (this.battleRage || 0) + rageGain);
+        const rageEl = document.getElementById('battle-rage-value');
+        if (rageEl) rageEl.innerText = `${Math.round(this.battleRage)}%`;
+      }
       for (const { hit, unit } of positioned) {
         // P5.1 反馈分级：抵抗与闪避视觉分离；伤害飘字附加五行克制/被克标记
         const kind = hit.type === 'resist' ? 'resist' :
@@ -12723,11 +12781,28 @@ class GameApp2D {
     }
 
     for (const npc of this.npcs) {
-      const isNear = Math.hypot(npc.x - this.playerChar.x, npc.y - this.playerChar.y) < npc.interactRadius;
+      const dist = Math.hypot(npc.x - this.playerChar.x, npc.y - this.playerChar.y);
+      const isNear = dist < npc.interactRadius;
+      const appLower = String(npc.appearance || '').toLowerCase();
+      const idLower = String(npc.id || '').toLowerCase();
+      const isFixedProp = appLower.includes('mushroom') || appLower.includes('statue') || appLower.includes('altar') || appLower.includes('vortex') || appLower.includes('stele') || idLower.startsWith('prop_');
+      if (!isFixedProp && dist < 145 && this.playerChar) {
+        npc.direction = (this.playerChar.x < npc.x) ? 'left' : 'right';
+      }
       depthQueue.push({
         y: npc.y + (npc.height || 34) / 2,
         render: () => npc.render(this.ctx, this.camera, isNear)
       });
+    }
+
+    if (Array.isArray(this._mapTreasures) && this._mapTreasures.length > 0) {
+      for (const tr of this._mapTreasures) {
+        if (tr.collected) continue;
+        depthQueue.push({
+          y: tr.y + 12,
+          render: () => this._renderMapTreasure(tr)
+        });
+      }
     }
 
     for (const m of this.monsters) {
@@ -15794,6 +15869,231 @@ class GameApp2D {
       this.openSkillMasteryModal(); // 刷新界面
     } else {
       if (window.showGameMessage) window.showGameMessage(res.message, 'warning', 3500);
+    }
+  }
+
+  // 在每张地图的可行走区域确定性生成 3 处「仙缘灵匣 / 聚灵仙泉 / 筋斗云符」奇遇交互点
+  _spawnMapTreasures(mapId, mapData) {
+    this._mapTreasures = [];
+    if (!mapData || !Array.isArray(mapData.tiles) || typeof HTMLCanvasElement === 'undefined') return;
+    const w = mapData.width || 0;
+    const h = mapData.height || 0;
+    if (w < 6 || h < 6) return;
+
+    let seed = 0x51f23a91;
+    for (let i = 0; i < String(mapId).length; i++) {
+      seed = (seed * 33 + String(mapId).charCodeAt(i)) >>> 0;
+    }
+    const nextRng = () => {
+      seed = (seed + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
+    const kinds = ['chest', 'spring', 'wind'];
+    const spawnX = this.playerChar?.x || 100;
+    const spawnY = this.playerChar?.y || 100;
+
+    for (const kind of kinds) {
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const col = 2 + Math.floor(nextRng() * Math.max(1, w - 4));
+        const row = 2 + Math.floor(nextRng() * Math.max(1, h - 4));
+        if (!this.tilemap || !this.tilemap.isWalkable(mapData, col, row)) continue;
+        const wx = col * 32 + 16;
+        const wy = row * 32 + 16;
+        if (Math.hypot(wx - spawnX, wy - spawnY) < 90) continue;
+        if (this.npcs.some(n => Math.hypot(n.x - wx, n.y - wy) < 48)) continue;
+        if (this._mapTreasures.some(t => Math.hypot(t.x - wx, t.y - wy) < 80)) continue;
+        this._mapTreasures.push({
+          id: `tr_${mapId}_${kind}`,
+          kind,
+          x: wx,
+          y: wy,
+          collected: false
+        });
+        break;
+      }
+    }
+  }
+
+  _renderMapTreasure(tr) {
+    if (!this.ctx || !this.camera) return;
+    const sx = tr.x - this.camera.x;
+    const sy = tr.y - this.camera.y;
+    if (sx < -40 || sx > this.camera.viewportWidth + 40 || sy < -40 || sy > this.camera.viewportHeight + 40) return;
+
+    const ctx = this.ctx;
+    const nowSec = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001;
+    const bob = Math.sin(nowSec * 3.0 + tr.x * 0.05) * 3.2;
+
+    ctx.save();
+    // 地面柔影与旋转仙阵光环
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 11, 13, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const auraRgb = tr.kind === 'chest' ? '255, 215, 0' : tr.kind === 'spring' ? '52, 211, 153' : '56, 189, 248';
+    if (window.PixelFX && window.PixelFX.drawGlowDot) {
+      window.PixelFX.drawGlowDot(ctx, sx, sy + bob, 18, auraRgb, 0.32 + Math.sin(nowSec * 4) * 0.1);
+    }
+
+    ctx.strokeStyle = `rgba(${auraRgb}, 0.72)`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 10, 15 + Math.sin(nowSec * 3) * 1.5, 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.translate(sx, sy + bob);
+    if (tr.kind === 'chest') {
+      // 朱漆描金仙缘灵匣
+      ctx.fillStyle = '#7c2d12';
+      ctx.beginPath();
+      ctx.roundRect(-10, -7, 20, 14, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#ffd700';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(-10, -7, 20, 5);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(-2.5, -4, 5, 5);
+    } else if (tr.kind === 'spring') {
+      // 翡翠聚灵仙泉玉盏
+      ctx.fillStyle = '#065f46';
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 11, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = '#34d399';
+      ctx.beginPath();
+      ctx.arc(0, -4, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // 筋斗云神行符箓
+      ctx.rotate(Math.sin(nowSec * 2.5) * 0.14);
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.roundRect(-6, -10, 12, 19, 2);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-2, -6, 4, 10);
+    }
+    ctx.restore();
+
+    if (this.playerChar && Math.hypot(tr.x - this.playerChar.x, tr.y - this.playerChar.y) < 110) {
+      ctx.save();
+      ctx.font = 'bold 10.5px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = tr.kind === 'chest' ? '#fde047' : tr.kind === 'spring' ? '#6ee7b7' : '#7dd3fc';
+      const label = tr.kind === 'chest' ? '✨ 仙缘灵匣' : tr.kind === 'spring' ? '💧 聚灵仙泉' : '☁️ 筋斗云符';
+      ctx.fillText(label, sx, sy + bob - 18);
+      ctx.restore();
+    }
+  }
+
+  _collectMapTreasure(tr) {
+    tr.collected = true;
+    this.clickRipples.push({ x: tr.x, y: tr.y, radius: 6, maxRadius: 42, alpha: 1 });
+    if (window.Sound && window.Sound.playSuccess) {
+      try { window.Sound.playSuccess(); } catch (e) { }
+    }
+    if (tr.kind === 'chest') {
+      const silverGain = 120 + ((this.playerData?.level || 1) * 4);
+      if (this.playerData) {
+        this.playerData.silver = (this.playerData.silver || 0) + silverGain;
+        if (typeof this.playerData.gainExp === 'function') this.playerData.gainExp(60);
+      }
+      if (this.inventory && typeof this.inventory.addItem === 'function') {
+        this.inventory.addItem('jinchuang_yao', 1);
+      }
+      if (window.showGameMessage) window.showGameMessage(`🎁 开启【仙缘灵匣】：获得 ${silverGain} 银两、60 经验与金创药 ×1！`, 'success', 3600);
+    } else if (tr.kind === 'spring') {
+      if (this.playerData) {
+        this.playerData.hp = this.playerData.maxHp;
+        this.playerData.mp = this.playerData.maxMp;
+      }
+      for (const pet of (this.pets || [])) {
+        pet.hp = pet.maxHp;
+        pet.mp = pet.maxMp;
+      }
+      this._springRageBonus = Math.min(75, (this._springRageBonus || 0) + 35);
+      if (window.showGameMessage) window.showGameMessage('💧 沐浴【聚灵仙泉】：全队气血法力回满，下场战斗初始怒气 +35%！', 'success', 3600);
+    } else {
+      this._speedBuffUntil = Date.now() + 18000;
+      if (window.showGameMessage) window.showGameMessage('☁️ 激活【筋斗云符】：18 秒内御风神行，移速提升 +32%！', 'info', 3400);
+    }
+    this.updatePlayerHud();
+  }
+
+  // 🔥 灵韵怒气满 100% 释放【天罡无双】全屏无双奥义
+  triggerBattleUltimate() {
+    if (!this.currentBattle || this.currentBattle.status === 'executing' || this.isAnimatingCombat) return;
+    if ((this.battleRage || 0) < 100) {
+      if (window.showGameMessage) window.showGameMessage('🔥 灵韵怒气尚未蓄满 100%！', 'warning', 2200);
+      return;
+    }
+
+    const battle = this.currentBattle;
+    const enemies = (battle.enemies || []).filter(e => e.hp > 0);
+    if (!enemies.length) return;
+
+    this.battleRage = 0;
+    this.battleSkillMenuOpen = false;
+    this.battleTargetMenuOpen = false;
+    this.stopBattleCountdown();
+
+    if (window.Sound && window.Sound.playCrit) {
+      try { window.Sound.playCrit(); } catch (e) { }
+    }
+    const stage = document.getElementById('battle-stage-area');
+    if (stage && !this.isReducedMotionEnabled()) {
+      stage.classList.add('arena-shake');
+      setTimeout(() => stage.classList.remove('arena-shake'), 320);
+    }
+
+    const atk = this.playerData?.atk || 160;
+    const lvl = this.playerData?.level || 1;
+    let totalDmg = 0;
+
+    for (const enemy of enemies) {
+      const pierceDef = Math.round((enemy.def || 0) * 0.6);
+      const raw = Math.round(atk * 1.9 + lvl * 6 - pierceDef * 0.45);
+      const dmg = Math.max(45, raw);
+      enemy.hp = Math.max(0, enemy.hp - dmg);
+      enemy._displayHp = enemy.hp;
+      if (enemy.hp <= 0) {
+        enemy._defeatUntil = Date.now() + 650;
+      }
+      totalDmg += dmg;
+      if (enemy._battlePos) {
+        this.spawnBattleSkillEffect('sacrifice', enemy._battlePos.x, enemy._battlePos.y, 760);
+        this.spawnBattleSkillEffect('fire', enemy._battlePos.x, enemy._battlePos.y, 700, { localOnly: true });
+        this.spawnBattleFloatingTextAtCoords(enemy._battlePos.x, enemy._battlePos.y - 8, `⚡天罡无双 -${dmg}`, 'crit');
+      }
+    }
+
+    if (Array.isArray(battle.logs)) {
+      battle.logs.push(`⚡ ${this.playerData?.name || '侠士'} 释放【天罡无双】破阵一击，对敌方全体造成总计 ${totalDmg} 点神霄重创！`);
+    }
+    if (window.showGameMessage) {
+      window.showGameMessage(`⚡ 释放【天罡无双】奥义！全场妖魔受创 ${totalDmg} 点！`, 'success', 2800);
+    }
+
+    const remain = (battle.enemies || []).filter(e => e.hp > 0);
+    if (remain.length === 0) {
+      setTimeout(() => {
+        if (this.currentBattle === battle) this.endBattle('victory');
+      }, 420);
+    } else {
+      this.renderBattleInterface();
+      this.startBattleCountdown();
     }
   }
 }

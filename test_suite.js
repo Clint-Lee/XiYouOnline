@@ -5106,6 +5106,21 @@ console.log('\n▶️ [测试 4] 左右阵营战斗、①②③速度决序、�
   await require('./test_pansi_chapter.js')(assert);
   await require('./test_shituoling_chapter.js')(assert);
 
+  // 粒子系统原地压缩防回归测试（确保真实 particleSystem.js 不会因 writeIdx/splice 异常中断主循环）
+  console.log('\n▶️ [回归测试] 粒子系统原地压缩与五行特效');
+  {
+    const vm = require('vm');
+    const psCode = fs.readFileSync(path.join(__dirname, 'js/engine/particleSystem.js'), 'utf8');
+    const RealParticleSystem = vm.runInNewContext(psCode + '\nParticleSystem;', { Math, Date, window });
+    const ps = new RealParticleSystem();
+    for (let i = 0; i < 6; i++) ps.spawnWeather('tiangong_palace', 800, 600);
+    assert(ps.particles.length > 0, '粒子系统可正常生成天气粒子');
+    ps.particles[0].life = 1;
+    ps.update('tiangong_palace', 800, 600);
+    assert(ps.particles.every(p => p && p.life > 0), '粒子 update 原地压缩后仅保留存活粒子且无 ReferenceError');
+    assert(typeof window.PixelFX?.drawBattleBurst === 'function', '五行 PixelFX 战斗爆发接口已挂载');
+  }
+
   console.log('\n======================================================');
   console.log(`🎉 全部自动化测试执行完毕！通过率: ${passedTests}/${totalTests} (${totalTests ? (passedTests / totalTests * 100).toFixed(1) : 0}%)`);
   console.log('======================================================\n');
